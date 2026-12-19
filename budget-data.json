@@ -1,0 +1,135 @@
+[
+  {
+    "id": 1,
+    "name": "bofa check",
+    "amount": 1576.4,
+    "expense_type": "SET_BALANCE",
+    "date": "2026-06-14"
+  },
+  {
+    "id": 2,
+    "name": "chase check",
+    "amount": 0.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-06-14"
+  },
+  {
+    "id": 3,
+    "name": "paycheck",
+    "amount": 2389.06,
+    "expense_type": "ONE_TIME",
+    "date": "2026-06-19"
+  },
+  {
+    "id": 4,
+    "name": "rent",
+    "amount": -1350.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-07-01"
+  },
+  {
+    "id": 5,
+    "name": "bofa cc",
+    "amount": -1232.51,
+    "expense_type": "ONE_TIME",
+    "date": "2026-07-02"
+  },
+  {
+    "id": 6,
+    "name": "paycheck",
+    "amount": 2355.27,
+    "expense_type": "ONE_TIME",
+    "date": "2026-07-03"
+  },
+  {
+    "id": 7,
+    "name": "investment",
+    "amount": -500.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-07-05"
+  },
+  {
+    "id": 8,
+    "name": "chase cc",
+    "amount": -1500.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-07-14"
+  },
+  {
+    "id": 9,
+    "name": "car",
+    "amount": -550.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-07-15"
+  },
+  {
+    "id": 10,
+    "name": "paycheck",
+    "amount": 2389.06,
+    "expense_type": "ONE_TIME",
+    "date": "2026-07-17"
+  },
+  {
+    "id": 11,
+    "name": "paycheck",
+    "amount": 2389.06,
+    "expense_type": "ONE_TIME",
+    "date": "2026-07-31"
+  },
+  {
+    "id": 12,
+    "name": "rent",
+    "amount": -1350.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-08-01"
+  },
+  {
+    "id": 13,
+    "name": "bofa cc",
+    "amount": -1000.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-08-02"
+  },
+  {
+    "id": 14,
+    "name": "investment",
+    "amount": -500,
+    "expense_type": "RECURRING_VARIABLE",
+    "date": "2026-08-05"
+  },
+  {
+    "id": 15,
+    "name": "chase cc",
+    "amount": -1000.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-08-14"
+  },
+  {
+    "id": 16,
+    "name": "paycheck",
+    "amount": 2355.27,
+    "expense_type": "ONE_TIME",
+    "date": "2026-08-14"
+  },
+  {
+    "id": 17,
+    "name": "car",
+    "amount": -550.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-08-15"
+  },
+  {
+    "id": 18,
+    "name": "paycheck",
+    "amount": 2389.06,
+    "expense_type": "ONE_TIME",
+    "date": "2026-08-28"
+  },
+  {
+    "id": 19,
+    "name": "rent",
+    "amount": -1350.0,
+    "expense_type": "ONE_TIME",
+    "date": "2026-09-01"
+  }
+]

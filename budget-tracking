@@ -1,0 +1,149 @@
+from enum import Enum
+import json
+
+data_file = 'budget-data.json'
+date_format = '%Y-%m-%d'
+
+class ExpenseType(Enum):
+    SET_BALANCE = 0
+    ONE_TIME = 1
+    RECURRING_FIXED = 2
+    RECURRING_VARIABLE = 3
+
+class Expense():
+    def __init__(self, id=None, name='', amount=0, expense_type=ExpenseType.ONE_TIME, date='99999'):
+        self.id = id
+        self.name = name
+        self.amount = amount
+        self.expense_type = expense_type
+        self.date = date
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'name': self.name,
+            'amount': self.amount,
+            'expense_type': self.expense_type.name,
+            'date': self.date,
+            
+        }
+    
+    def less_than(self, other):
+        if not isinstance(other, Expense):
+            return NotImplemented
+        if self.date != other.date:
+            return self.date < other.date
+        return self.id < other.id
+
+    def __repr__(self):
+        return f'{self.id}\t{self.name}\t{self.amount}\t{self.expense_type}\t{self.date}'
+
+    def __lt__(self, other):
+        print(f'self:  {self}\nother: {other}\nLess than: {self.less_than(other)}\n')
+        if not isinstance(other, Expense):
+            return NotImplemented
+        if self.date != other.date:
+            return self.date < other.date
+        return self.id < other.id
+    
+    def __eq__(self, other):
+        return False
+
+# class Balance():
+#     def __init__(self, id=None, previous_balance=None, expense=None, amount=None):
+#         self.id=id
+#         self.previous_balance = previous_balance
+#         self.next_balance = None
+#         self.expense = expense
+#         self.amount = amount
+#         if expense != None and previous_balance == None:
+#             self.amount = expense.amount
+#         elif expense != None and previous_balance != None:
+#             self.amount = previous_balance.amount + expense.amount
+    
+#     def __repr__(self):
+#         if self.previous_balance == None:
+#             previous_id = None
+#         else:
+#             previous_id = self.previous_balance.id
+#         if self.expense == None:
+#             expense_id = None
+#         else:
+#             expense_id = self.expense.id
+#         return f'{self.id}\t{previous_id}\t{expense_id}\t{self.amount}\n'
+
+# class Balance_List():
+#     def __init__(self, first_balance):
+#         self.first_balance = first_balance
+#         self.current_id = first_balance.id+1
+    
+#     def add_balance(self, new_balance):
+#         new_balance.id = self.current_id
+#         self.current_id += 1
+
+#         balance_iter = self.first_balance
+#         while new_balance.date >= balance_iter.date and balance_iter.next_balance != None:
+#             balance_iter = balance_iter.next_balance
+        
+#         if balance_iter.next_balance != None:
+#             next_balance = balance_iter.next_balance
+#             next_balance.previous_balance = new_balance
+        
+#         balance_iter.next_balance = new_balance
+
+def save_data(data, data_file=data_file):
+    with open(data_file, 'w') as file:
+        json.dump([x.to_dict() for x in data], file, indent=2)
+
+def load_data(data_file=data_file):
+    with open(data_file, 'r') as file:
+        raw_data = json.load(file)
+    return[Expense(int(item['id']), item['name'], round(float(item['amount']), 2), ExpenseType[item['expense_type']], item['date']) for item in raw_data]
+
+def parse_table(expense_list, id, table):
+    rows = table.split('\n')
+    isFirst = True
+    for row in rows:
+        id += 1
+        if row == '':
+            continue
+        entries = row.strip().split('\t')
+        if isFirst:
+            type = ExpenseType.SET_BALANCE
+            isFirst = False
+        else:
+            type = ExpenseType.ONE_TIME
+        date_list = entries[2].split('/')
+        date_str = f'20{date_list[2]}-{date_list[0]}-{date_list[1]}'
+        expense = Expense(int(id), entries[0], float(entries[1]), type, date_str)
+        add_expense_to_list(expense_list, expense)
+
+def add_expense_to_list(expense_list, expense):
+    expense_list.append(expense)
+    # print_expenses(sorted(expense_list))
+    return sorted(expense_list)
+
+def print_expenses(expense_list):
+    cumulative = 0
+    for expense in expense_list:
+        cumulative = round(cumulative + expense.amount, 2)
+        print(f'{expense}\t{cumulative}')
+
+def delete_expense(expense_list, id):
+    for i in range(len(expense_list)):
+        if expense_list[i].id == id:
+            return expense_list.pop(i)
+
+if __name__ == '__main__':
+    # balance_dict = {}
+    expense_list = load_data(data_file)
+    table = '''
+'''
+    parse_table(expense_list, 0, table)
+
+    delete_expense(expense_list, 70)
+    expense_list = add_expense_to_list(expense_list, Expense(14, 'investment', -500, ExpenseType.RECURRING_VARIABLE, '2026-08-05'))
+
+    print_expenses(expense_list)
+    save_data(expense_list, data_file)
+    
