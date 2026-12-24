@@ -2,7 +2,7 @@
 import pandas as pd
 from datetime import datetime
 from datetime import timedelta
-from enum import Enum, auto
+from enum import Enum
 from pathlib import Path
 from typing import Any, cast
 from odf.opendocument import load
@@ -11,8 +11,12 @@ from odf.style import Style, TextProperties, Map
 from odf.number import (CurrencyStyle, DateStyle, Number,
                         CurrencySymbol, Day, Month, Year, Text as DText)
 import time
+import traceback
+import pyperclip
 
 date_format = '%Y-%m-%d'
+start_date = datetime.strptime('2026-06-14', date_format)
+end_date = datetime.strptime('2028-02-01', date_format)
 
 expenses_file = 'expenses.ods'
 recurring_expenses_sheet = 'recurring_expenses'
@@ -22,12 +26,44 @@ balances_sheet = 'balances'
 results_sheet = 'results'
 
 class ExpenseType(Enum):
-    SET_BALANCE = auto()
-    ONE_TIME = auto()
-    RECURRING = auto()
-    ADJUSTED_RECURRING = auto()
-    # RECURRING_FIXED = auto()
-    # RECURRING_VARIABLE = auto()
+    text: str
+
+    SET_BALANCE = (1, "Set balance")
+    ONE_TIME = (2, "One-time")
+    RECURRING = (3, "Recurring")
+    ADJUSTED_RECURRING = (4, "Adjusted recurring")
+    DEFAULT = (5, "Default")
+    def __new__(cls, rank, text):
+        item = object.__new__(cls); item._value_, item.text = rank, text; return item
+    def __str__(self): return self.text
+    def __lt__(self, other): return self.value < other.value if self.__class__ is other.__class__ else NotImplemented
+
+class ExpenseRow:
+    def __init__(self, name: str = '', date: str = '', amount: float = 999999999,
+                 type: ExpenseType = ExpenseType.DEFAULT, delta: float | None = None,
+                 notes: str = '', credit_card = '') -> None:
+        self.name: str = name
+        self.date: str = str(date)[:10]
+        self.amount: float = amount
+        self.balance: float = 99999999
+        self.type: ExpenseType = type
+        self.delta: float | None = delta
+        self.notes: str = notes
+        self.credit_card: str = credit_card
+
+    def datetime_date(self):
+        return datetime.strptime(self.date, date_format)
+
+    def pandas_date(self):
+        return pd.Timestamp(self.date)
+
+    def __lt__(self, other):
+        if self.date != other.date:
+            return self.date < other.date
+        return self.type > other.type
+
+    def __repr__(self) -> str:
+        return '\t'.join([str(x) for x in [self.date, self.name, self.amount, self.balance, self.type, self.delta]])
 
 def add_months(date, months):
     date_str = date.strftime(date_format)
@@ -138,19 +174,10 @@ def calculate_balance(expenses_df):
         # row_list.append(row)
     return pd.DataFrame(row_list)#.sort_values('date')
 
-def main():
-    spreadsheet_file = pd.ExcelFile(expenses_file)
-    recurring_expenses_df = pd.read_excel(spreadsheet_file, recurring_expenses_sheet, engine='odf').assign(type=ExpenseType.RECURRING)
-    adjustments_df = pd.read_excel(spreadsheet_file, recurring_expense_adjustments_sheet, engine='odf')
-    balance_df = pd.read_excel(spreadsheet_file, balances_sheet, engine='odf').assign(type=ExpenseType.SET_BALANCE)
-    one_time_df = pd.read_excel(spreadsheet_file, one_time_expenses_sheet, engine='odf').assign(type=ExpenseType.ONE_TIME)
-    expenses_df = pd.concat([balance_df, one_time_df])
-    expenses_row_list = []
+def get_recurring_expense_rows(recurring_expenses_df):
+    expense_rows_list: list[ExpenseRow] = []
 
-    start_date = datetime.strptime('2026-06-14', date_format)
-    end_date = datetime.strptime('2028-02-01', date_format)
-
-    for row in recurring_expenses_df.itertuples():
+    for _, row in recurring_expenses_df.iterrows():
         date = datetime.strptime(str(row.date)[:10], date_format)
         if not pd.isna(row.end):
             row_end = datetime.strptime(str(row.end)[:10], date_format)
@@ -158,48 +185,85 @@ def main():
             row_end = end_date
         recurring_amount = row.amount
         while date <= end_date and date <= row_end:
-            row_str = str(row)
-            if date < start_date:
-                date += timedelta(weeks=row.weeks, days=row.days)
-                date = add_months(date, row.months)
-                continue
-            # check for adjustment
-            adjustment_row = adjustments_df.loc[(adjustments_df['name'] == row.name) & (adjustments_df['date_before'] == date)]
-            if len(adjustment_row) > 0:
-                recurring_expenses_df.at[row.Index, 'amount'] = adjustment_row.amount_after
-                date_after = str(adjustment_row.date_after).split(' ')[3][:10]
-                new_date = datetime.strptime(date_after, date_format)
-                timestamp = pd.Timestamp(new_date.strftime(date_format))
-            else:
-                timestamp = pd.Timestamp(date.strftime(date_format))
-            
-            recurring_expenses_df.at[row.Index, 'date'] = timestamp
-            # expenses_row_list.append(row._asdict())
-            expenses_row_list.append(recurring_expenses_df.iloc[row.Index])
+            expense_row = ExpenseRow(name=row['name'], date=date.strftime(date_format),
+                                     credit_card=row['credit_card'], amount=row['amount'], type=ExpenseType.RECURRING)
+            expense_rows_list.append(expense_row)
 
-            recurring_expenses_df.at[row.Index, 'amount'] = recurring_amount # reset amount for future occurences in case there was an adjustment
-            date += timedelta(weeks=row.weeks, days=row.days)
+            date += timedelta(weeks=cast(int, row.weeks), days=cast(int, row.days))
             date = add_months(date, row.months)
+    
+    return expense_rows_list
 
-    expenses_df = pd.concat([expenses_df, pd.DataFrame(expenses_row_list)]).sort_values(
-        by=['date', 'type'],
-        ascending=[True, False],
-        key=lambda col: col.apply(lambda x: x.value) if col.name == 'type' else col
-    ).reset_index()
-    # print(expenses_df.to_string())
-    # expenses_df = expenses_df.assign(balance=0)
-    expenses_df['balance'] = float(0)
-    expenses_df = calculate_balance(expenses_df)
-    print(expenses_df[['date', 'name', 'amount', 'balance', 'type', 'delta']].to_string())
+def set_manual_recurring_adjustments(expense_rows_list, adjustments_df):
+    for _, row in adjustments_df.iterrows():
+        # print(f'{row["name"]}\t{row["date_before"]}')
+        for expense_row in expense_rows_list:
+            if row['name'] == expense_row.name and str(row['date_before'])[:10] == expense_row.date:
+                # print(f'adjusted expense {expense_row.name}\t{expense_row.date}')
+                expense_row.date = str(row['date_after'])[:10]
+                expense_row.amount = row['amount_after']
+                expense_row.type = ExpenseType.ADJUSTED_RECURRING
+                if expense_row.notes == '':
+                    expense_row.notes = row['notes']
+                else:
+                    expense_row.notes += '\t' + row['notes']
+
+def do_auto_recurring_adjustments():
+    pass
+
+def set_balances(expense_rows_list: list[ExpenseRow]):
+    previous_balance: float = 0
+    for expense_row in expense_rows_list:
+        if expense_row.type == ExpenseType.SET_BALANCE:
+            expense_row.balance = expense_row.amount
+            expense_row.delta = expense_row.balance - previous_balance
+        else:
+            expense_row.balance = round(previous_balance + expense_row.amount, 2)
+        previous_balance = expense_row.balance
+
+def filter_by_start_date(expense_rows_list):
+    while len(expense_rows_list) > 0:
+        if expense_rows_list[0].date < start_date.strftime(date_format):
+            expense_rows_list.pop(0)
+        else:
+            break
+
+def main():
+    spreadsheet_file = pd.ExcelFile(expenses_file)
+    recurring_expenses_df = pd.read_excel(spreadsheet_file, recurring_expenses_sheet, engine='odf').assign(type=cast(Any, ExpenseType.RECURRING))
+    adjustments_df = pd.read_excel(spreadsheet_file, recurring_expense_adjustments_sheet, engine='odf')
+    balance_df = pd.read_excel(spreadsheet_file, balances_sheet, engine='odf').assign(type=cast(Any, ExpenseType.SET_BALANCE))
+    balance_df['name'] = 'Set balance'
+    one_time_df = pd.read_excel(spreadsheet_file, one_time_expenses_sheet, engine='odf').assign(type=cast(Any, ExpenseType.ONE_TIME))
+    expenses_df = pd.concat([balance_df, one_time_df])
+    
+    # expense_rows_list = []
+    # for _, row in expenses_df.iterrows():
+    #     expense_row = Expense_Row(name=row['name'], date=row['date'])
+    records = cast(list[dict[str, Any]], expenses_df.to_dict("records"))
+    expense_rows_list = [ExpenseRow(**row) for row in records]
+
+    expense_rows_list += get_recurring_expense_rows(recurring_expenses_df)
+    set_manual_recurring_adjustments(expense_rows_list, adjustments_df)
+
+    expense_rows_list.sort()
+    set_balances(expense_rows_list)
+    filter_by_start_date(expense_rows_list)
+
+    output = 'date\tname\tamount\tbalance\ttype\tdelta\n'
+    print('date\tname\tamount\tbalance\ttype\tdelta')
+    for expense_row in expense_rows_list:
+        output += str(expense_row) + '\n'
+        print(expense_row)
+    # pyperclip.copy(output)
+
+    expenses_df = pd.DataFrame([{'date': pd.Timestamp(row.date), 'name': row.name, 'amount': row.amount, 'balance': row.balance, 'type': row.type, 'delta': row.delta} for row in expense_rows_list])
     save_df_to_ods(expenses_df[['date', 'name', 'amount', 'balance', 'type', 'delta']], expenses_file, results_sheet)
-
-
-
 
 if __name__ == '__main__':
     try:
         main()
         print('done')
-    except:
-        print('error')
+    except Exception:
+        traceback.print_exc()
     time.sleep(5)
